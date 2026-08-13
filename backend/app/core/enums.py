@@ -7,7 +7,7 @@ and `ApplicationCreate`/`ApplicationUpdate` (Pydantic) import from here.
 import enum
 
 
-class ApplicationStatus(str, enum.Enum):
+class ApplicationStatus(enum.StrEnum):
     SAVED = "saved"
     APPLIED = "applied"
     INTERVIEWING = "interviewing"
