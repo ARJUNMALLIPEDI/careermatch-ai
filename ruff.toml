@@ -1,0 +1,38 @@
+# Shared lint config for ml/ and backend/ (the two Python sub-projects).
+# frontend/ is linted separately via ESLint (see frontend/.eslintrc.cjs).
+target-version = "py311"
+line-length = 100
+
+exclude = [
+    "ml/data",
+    "ml/artifacts",
+    "frontend",
+    ".venv",
+    "venv",
+]
+
+[lint]
+# E/F: pycodestyle + pyflakes (correctness basics: unused imports, undefined
+#   names, etc.) -- the non-negotiable baseline.
+# I: isort -- consistent import ordering.
+# UP: pyupgrade -- flags old-style syntax now that 3.11 is the floor.
+# B: flake8-bugbear -- catches common real bugs (mutable default args,
+#   loop variable binding issues) beyond what pyflakes checks.
+select = ["E", "F", "I", "UP", "B"]
+
+
+[lint.flake8-bugbear]
+# FastAPI's dependency injection is *designed* around calling Depends()/
+# Query()/File() etc. as argument defaults -- that's the documented,
+# idiomatic pattern, not the mutable-default-argument footgun B008 exists
+# to catch. This is ruff's own recommended fix for FastAPI codebases.
+extend-immutable-calls = [
+    "fastapi.Depends",
+    "fastapi.Query",
+    "fastapi.File",
+    "fastapi.Body",
+    "fastapi.Path",
+    "fastapi.Header",
+    "fastapi.Cookie",
+    "fastapi.Form",
+]

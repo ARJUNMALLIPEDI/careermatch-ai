@@ -1,0 +1,98 @@
+# CI runs lint + the unit tests that don't require external services or
+# secrets. It deliberately does NOT run `make train`: that needs Kaggle
+# API credentials and downloads/trains against a real dataset, which is
+# a much heavier, environment-dependent operation than what CI should
+# gate every PR on. See README "Roadmap" -- wiring up a separate,
+# manually-triggered training workflow (with KAGGLE_USERNAME/
+# KAGGLE_KEY as repo secrets) is a reasonable follow-up, not included
+# here.
+name: CI
+
+# Quoted "on" -- unquoted `on:` is parsed as the boolean `True` by
+# YAML 1.1 parsers (pyyaml included; verified while validating this
+# file). GitHub Actions' own parser handles the bare form fine, but
+# quoting removes the ambiguity for any other tool that reads this file.
+"on":
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  ml:
+    name: ML - lint & unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install lint tooling
+        run: pip install -r requirements-dev.txt
+
+      - name: Lint (ruff)
+        run: ruff check ml
+
+      - name: Install ML dependencies
+        run: pip install -r ml/requirements.txt
+
+      - name: Run tests
+        run: pytest ml/tests -v
+
+  backend:
+    name: Backend - lint & unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install lint tooling
+        run: pip install -r requirements-dev.txt
+
+      - name: Lint (ruff)
+        run: ruff check backend
+
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+
+      - name: Run tests
+        # PYTHONPATH mirrors `make backend-test` -- repo root so
+        # `ml.src.*` resolves, backend/ so `app.*` resolves. No live
+        # Postgres is started: these tests exercise schema validation,
+        # domain exception status codes, and PDF-parsing error paths,
+        # none of which touch a live database connection.
+        env:
+          PYTHONPATH: ".:backend"
+        run: pytest backend/tests -v
+
+  frontend:
+    name: Frontend - lint, typecheck & build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build

@@ -1,0 +1,32 @@
+# Build context is the repo root for all three images (see
+# docker-compose.yml `context: ..`) -- keep this broad rather than
+# per-service so nothing large/irrelevant ever gets sent to the daemon.
+
+.git
+.github
+
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.coverage
+**/htmlcov
+
+.venv
+venv
+
+frontend/node_modules
+frontend/dist
+
+# Trained artifacts and raw data are large and environment-specific --
+# built images should either mount these or regenerate them via
+# `make train`, not bake in whatever happens to be on the build host.
+ml/data/raw/*
+ml/data/processed/*
+ml/artifacts/*
+!ml/data/raw/.gitkeep
+!ml/data/processed/.gitkeep
+!ml/artifacts/.gitkeep
+
+.env
+*.env.local
+.DS_Store

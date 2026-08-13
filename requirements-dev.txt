@@ -1,0 +1,5 @@
+# Repo-wide dev tooling (not needed to run the app, only to lint it).
+# Installed separately from ml/requirements.txt and backend/requirements.txt
+# so CI can install this in ~1s without pulling in scikit-learn etc. just
+# to run a linter.
+ruff>=0.5,<1

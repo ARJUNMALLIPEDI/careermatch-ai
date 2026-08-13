@@ -1,0 +1,70 @@
+# Local orchestration for all three services. Run from the repo root:
+#   docker compose -f docker/docker-compose.yml up --build
+# (or `make docker-up`, which does the same thing).
+#
+# Postgres credentials default to careermatch/careermatch for local dev
+# convenience -- override via a .env file at the repo root (see
+# .env.example) or exported shell variables before running in anything
+# beyond a laptop. Never commit real credentials.
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-careermatch}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-careermatch}
+      POSTGRES_DB: ${POSTGRES_DB:-careermatch}
+    ports:
+      - "5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-careermatch}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ..
+      dockerfile: docker/backend.Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ENVIRONMENT: development
+      DEBUG: "true"
+      LOG_LEVEL: INFO
+      # Note the "db" hostname (the compose service name), not
+      # "localhost" -- this only resolves inside the Docker network.
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-careermatch}:${POSTGRES_PASSWORD:-careermatch}@db:5432/${POSTGRES_DB:-careermatch}
+      CORS_ALLOW_ORIGINS: '["http://localhost:3000"]'
+    ports:
+      - "8000:8000"
+    volumes:
+      # Mount ml/artifacts read-only so a model trained on the host via
+      # `make train` (outside Docker -- see README, training needs
+      # Kaggle credentials + isn't meant to run inside this image) is
+      # immediately usable by the API without rebuilding the image.
+      - ../ml/artifacts:/app/ml/artifacts:ro
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: docker/frontend.Dockerfile
+      args:
+        VITE_API_BASE_URL: /api
+    depends_on:
+      backend:
+        condition: service_started
+    ports:
+      - "3000:80"
+
+volumes:
+  db_data:
